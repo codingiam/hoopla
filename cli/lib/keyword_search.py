@@ -1,6 +1,7 @@
 from .search_utils import (
     DEFAULT_SEARCH_LIMIT,
     load_movies,
+    load_stopwords,
 )
 import string
 
@@ -20,7 +21,8 @@ def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
 def tokenize_text(text) -> list[str]:
     text = preprocessed_text(text)
     words = [word for word in text.split() if word.strip() != ""]
-    return words
+    words = set(words) - set(load_stopwords())
+    return list(words)
 
 
 def preprocessed_text(text: str) -> str:
@@ -29,4 +31,8 @@ def preprocessed_text(text: str) -> str:
     return text
 
 def has_matching_token(query_tokens: list[str], title_tokens: list[str]) -> bool:
-    return len(set(query_tokens) & set(title_tokens)) > 0
+    for query_token in query_tokens:
+        for title_token in title_tokens:
+            if query_token in title_token:
+                return True
+    return False
