@@ -6,18 +6,27 @@ import string
 
 
 def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
-    query = preprocessed_text(query)
+    query_tokens = tokenize_text(query)
     movies = load_movies()
     results = []
     for movie in movies:
-        title = preprocessed_text(movie["title"])
-        if query in title:
+        title_tokens = tokenize_text(movie["title"])
+        if has_matching_token(query_tokens, title_tokens):
             results.append(movie)
             if len(results) >= limit:
                 break
     return results
 
+def tokenize_text(text) -> list[str]:
+    text = preprocessed_text(text)
+    words = [word for word in text.split() if word.strip() != ""]
+    return words
+
+
 def preprocessed_text(text: str) -> str:
     text = text.lower()
     text = text.translate(str.maketrans("", "", string.punctuation))
     return text
+
+def has_matching_token(query_tokens: list[str], title_tokens: list[str]) -> bool:
+    return len(set(query_tokens) & set(title_tokens)) > 0
