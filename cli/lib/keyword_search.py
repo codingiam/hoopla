@@ -85,6 +85,10 @@ class InvertedIndex:
         df = len(self.index[tokens[0]])
         return math.log((n - df + 0.5) / (df + 0.5) + 1)
 
+    def get_bm25_tf(self, doc_id: int, term: str, k1: float) -> float:
+        tf = self.get_tf(doc_id, term)
+        return (tf * (k1 + 1)) / (tf + k1)
+
 
 def build_command() -> None:
     idx = InvertedIndex()
@@ -151,3 +155,8 @@ def bm25_idf_command(term: str) -> float:
     idx = InvertedIndex()
     idx.load()
     return idx.get_bm25_idf(term)
+
+def bm25_tf_command(doc_id: int, term: str, k1: float) -> float:
+    idx = InvertedIndex()
+    idx.load()
+    return idx.get_bm25_tf(doc_id, term, k1)
