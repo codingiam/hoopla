@@ -1,3 +1,4 @@
+import math
 import os
 import pickle
 import string
@@ -67,6 +68,15 @@ class InvertedIndex:
             raise Exception("only one token")
         return self.term_frequencies[doc_id][tokens[0]]
 
+    def get_idf(self, term: str) -> float:
+        tokens = tokenize_text(term)
+        if len(tokens) != 1:
+            raise Exception("only one token")
+        doc_count = len(self.docmap)
+        term_doc_count = len(self.index[tokens[0]])
+        idf = math.log((doc_count + 1) / (term_doc_count + 1))
+        return round(idf, 2)
+
 def build_command() -> None:
     idx = InvertedIndex()
     idx.build()
@@ -113,7 +123,12 @@ def stem_words(words: list[str]) -> list[str]:
         result.append(stemmer.stem(word))
     return result
 
-def tf_command(doc_id: int, term: str):
+def tf_command(doc_id: int, term: str) -> int:
     idx = InvertedIndex()
     idx.load()
     return idx.get_tf(doc_id, term)
+
+def idf_command(term: str) -> float:
+    idx = InvertedIndex()
+    idx.load()
+    return idx.get_idf(term)
