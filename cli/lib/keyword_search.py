@@ -2,7 +2,7 @@ import os
 import pickle
 import string
 from collections import defaultdict
-from typing import Any
+from typing import Any, Counter
 
 from nltk.stem import PorterStemmer
 
@@ -15,12 +15,13 @@ from .search_utils import (
 
 DOCMAP_PATH = os.path.join(CACHE_DIR, "docmap.pkl")
 INDEX_PATH = os.path.join(CACHE_DIR, "index.pkl")
+TERM_FREQUENCIES_PATH = os.path.join(CACHE_DIR, "term_frequencies.pkl")
 
 class InvertedIndex:
     def __init__(self) -> None:
         self.index = defaultdict[str, set](set)
         self.docmap = dict[int, dict[str, Any]]()
-
+        self.term_frequencies = defaultdict[int, Counter](Counter)
 
     def build(self) -> None:
         movies = load_movies()
@@ -29,19 +30,22 @@ class InvertedIndex:
             self.docmap[mid] = m
             self.__add_document(mid, f"{m['title']} {m['description']}")
 
-
     def save(self) -> None:
         os.makedirs(CACHE_DIR, exist_ok=True)
         with open(INDEX_PATH, "wb") as f:
             pickle.dump(self.index, f)
         with open(DOCMAP_PATH, "wb") as f:
             pickle.dump(self.docmap, f)
-            
+        with open(TERM_FREQUENCIES_PATH, "wb") as f:
+            pickle.dump(self.term_frequencies, f)
+
     def load(self) -> None:
         with open(INDEX_PATH, "rb") as f:
             self.index = pickle.load(f)
         with open(DOCMAP_PATH, "rb") as f:
             self.docmap = pickle.load(f)
+        with open(TERM_FREQUENCIES_PATH, "rb") as f:
+            self.term_frequencies = pickle.load(f)
 
     def get_documents(self, term: str) -> list[int]:
         indexes = self.index.get(term.lower(), set())
@@ -52,8 +56,16 @@ class InvertedIndex:
 
     def __add_document(self, doc_id: int, text: str) -> None:
         tokenized_text = tokenize_text(text)
-        for token in tokenized_text:
+        for token in set(tokenized_text):
             self.index[token].add(doc_id)
+        self.term_frequencies[doc_id].update(tokenized_text)
+
+
+    def get_tf(self, doc_id: int, term: str) -> int:
+        tokens = tokenize_text(term)
+        if len(tokens) != 1:
+            raise Exception("only one token")
+        return self.term_frequencies[doc_id][tokens[0]]
 
 def build_command() -> None:
     idx = InvertedIndex()
@@ -76,8 +88,9 @@ def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
 def tokenize_text(text) -> list[str]:
     text = preprocessed_text(text)
     words = [word for word in text.split() if word.strip() != ""]
-    words = set(words) - set(load_stopwords())
-    words = stem_words(list(words))
+    stop_words = load_stopwords()
+    filtered_words = [word for word in words if word not in stop_words]
+    words = stem_words(filtered_words)
     return words
 
 
@@ -95,7 +108,12 @@ def has_matching_token(query_tokens: list[str], title_tokens: list[str]) -> bool
 
 def stem_words(words: list[str]) -> list[str]:
     stemmer = PorterStemmer()
-    result = set()
+    result = []
     for word in words:
-        result.add(stemmer.stem(word))
-    return list(result)
+        result.append(stemmer.stem(word))
+    return result
+
+def tf_command(doc_id: int, term: str):
+    idx = InvertedIndex()
+    idx.load()
+    return idx.get_tf(doc_id, term)
