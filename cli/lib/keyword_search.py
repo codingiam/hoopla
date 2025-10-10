@@ -1,28 +1,84 @@
+import os
+import pickle
+import string
+from collections import defaultdict
+from typing import Any
+
+from nltk.stem import PorterStemmer
+
 from .search_utils import (
+    CACHE_DIR,
     DEFAULT_SEARCH_LIMIT,
     load_movies,
     load_stopwords,
 )
-import string
 
+DOCMAP_PATH = os.path.join(CACHE_DIR, "docmap.pkl")
+INDEX_PATH = os.path.join(CACHE_DIR, "index.pkl")
+
+class InvertedIndex:
+    def __init__(self) -> None:
+        self.index = defaultdict[str, set](set)
+        self.docmap = dict[int, dict[str, Any]]()
+
+
+    def build(self) -> None:
+        movies = load_movies()
+        for m in movies:
+            mid = int(m["id"])
+            self.docmap[mid] = m
+            self.__add_document(mid, f"{m['title']} {m['description']}")
+
+
+    def save(self) -> None:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(INDEX_PATH, "wb") as f:
+            pickle.dump(self.index, f)
+        with open(DOCMAP_PATH, "wb") as f:
+            pickle.dump(self.docmap, f)
+            
+    def load(self) -> None:
+        with open(INDEX_PATH, "rb") as f:
+            self.index = pickle.load(f)
+        with open(DOCMAP_PATH, "rb") as f:
+            self.docmap = pickle.load(f)
+
+    def get_documents(self, term: str) -> list[int]:
+        indexes = self.index.get(term.lower(), set())
+        documents = []
+        for index in indexes:
+            documents.append(self.docmap[index])
+        return sorted(documents, key=lambda d: d["id"])
+
+    def __add_document(self, doc_id: int, text: str) -> None:
+        tokenized_text = tokenize_text(text)
+        for token in tokenized_text:
+            self.index[token].add(doc_id)
+
+def build_command() -> None:
+    idx = InvertedIndex()
+    idx.build()
+    idx.save()
 
 def search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
+    idx = InvertedIndex()
+    idx.load()
     query_tokens = tokenize_text(query)
-    movies = load_movies()
     results = []
-    for movie in movies:
-        title_tokens = tokenize_text(movie["title"])
-        if has_matching_token(query_tokens, title_tokens):
+    for token in query_tokens:
+        movies = idx.get_documents(token)
+        for movie in movies:
             results.append(movie)
             if len(results) >= limit:
-                break
+                return results
     return results
 
 def tokenize_text(text) -> list[str]:
     text = preprocessed_text(text)
     words = [word for word in text.split() if word.strip() != ""]
     words = set(words) - set(load_stopwords())
-    return list(words)
+    words = stem_words(list(words))
+    return words
 
 
 def preprocessed_text(text: str) -> str:
@@ -36,3 +92,10 @@ def has_matching_token(query_tokens: list[str], title_tokens: list[str]) -> bool
             if query_token in title_token:
                 return True
     return False
+
+def stem_words(words: list[str]) -> list[str]:
+    stemmer = PorterStemmer()
+    result = set()
+    for word in words:
+        result.add(stemmer.stem(word))
+    return list(result)
