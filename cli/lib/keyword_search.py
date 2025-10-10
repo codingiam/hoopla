@@ -77,6 +77,15 @@ class InvertedIndex:
         idf = math.log((doc_count + 1) / (term_doc_count + 1))
         return idf
 
+    def get_bm25_idf(self, term: str) -> float:
+        tokens = tokenize_text(term)
+        if len(tokens) != 1:
+            raise Exception("only one token")
+        n = len(self.docmap)
+        df = len(self.index[tokens[0]])
+        return math.log((n - df + 0.5) / (df + 0.5) + 1)
+
+
 def build_command() -> None:
     idx = InvertedIndex()
     idx.build()
@@ -137,3 +146,8 @@ def tf_idf_command(doc_id: int, term: str) -> float:
     idx = InvertedIndex()
     idx.load()
     return idx.get_tf(doc_id, term) * idx.get_idf(term)
+
+def bm25_idf_command(term: str) -> float:
+    idx = InvertedIndex()
+    idx.load()
+    return idx.get_bm25_idf(term)
