@@ -75,7 +75,7 @@ class InvertedIndex:
         doc_count = len(self.docmap)
         term_doc_count = len(self.index[tokens[0]])
         idf = math.log((doc_count + 1) / (term_doc_count + 1))
-        return round(idf, 2)
+        return idf
 
 def build_command() -> None:
     idx = InvertedIndex()
@@ -132,3 +132,8 @@ def idf_command(term: str) -> float:
     idx = InvertedIndex()
     idx.load()
     return idx.get_idf(term)
+
+def tf_idf_command(doc_id: int, term: str) -> float:
+    idx = InvertedIndex()
+    idx.load()
+    return idx.get_tf(doc_id, term) * idx.get_idf(term)
