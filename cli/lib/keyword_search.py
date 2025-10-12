@@ -11,7 +11,7 @@ from .search_utils import (
     CACHE_DIR,
     DEFAULT_SEARCH_LIMIT,
     load_movies,
-    load_stopwords, BM25_B, BM25_K1,
+    load_stopwords, BM25_B, BM25_K1, format_search_result,
 )
 
 DOCMAP_PATH = os.path.join(CACHE_DIR, "docmap.pkl")
@@ -115,6 +115,35 @@ class InvertedIndex:
         tf_component = (tf * (k1 + 1)) / (tf + k1 * length_norm)
         return tf_component
 
+    def bm25(self, doc_id: int, term: str) -> float:
+        tf = self.get_bm25_tf(doc_id, term)
+        idf = self.get_bm25_idf(term)
+        return tf * idf
+
+    def bm25_search(self, query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
+        query_tokens = tokenize_text(query)
+
+        scores = {}
+        for doc_id in self.docmap:
+            score = 0.0
+            for token in query_tokens:
+                score += self.bm25(doc_id, token)
+            scores[doc_id] = score
+
+        sorted_docs = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+        results = []
+        for doc_id, score in sorted_docs[:limit]:
+            doc = self.docmap[doc_id]
+            formatted_result = format_search_result(
+                doc_id=doc["id"],
+                title=doc["title"],
+                document=doc["description"],
+                score=score,
+            )
+            results.append(formatted_result)
+
+        return results
 
 def build_command() -> None:
     idx = InvertedIndex()
@@ -175,7 +204,7 @@ def idf_command(term: str) -> float:
 def tf_idf_command(doc_id: int, term: str) -> float:
     idx = InvertedIndex()
     idx.load()
-    return idx.get_tf(doc_id, term) * idx.get_idf(term)
+    return idx.get_tf_idf(doc_id, term)
 
 def bm25_idf_command(term: str) -> float:
     idx = InvertedIndex()
@@ -186,3 +215,8 @@ def bm25_tf_command(doc_id: int, term: str, k1: float, b: float) -> float:
     idx = InvertedIndex()
     idx.load()
     return idx.get_bm25_tf(doc_id, term, k1, b)
+
+def bm25search_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
+    idx = InvertedIndex()
+    idx.load()
+    return idx.bm25_search(query, limit)
