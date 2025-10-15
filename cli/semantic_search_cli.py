@@ -2,7 +2,7 @@
 
 import argparse
 
-from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text
+from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text, search_command
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Semantic Search CLI")
@@ -18,9 +18,17 @@ def main() -> None:
     embedquery_parser = subparsers.add_parser("embedquery", help="Embed query")
     embedquery_parser.add_argument("query", type=str, help="")
 
+    search_parser = subparsers.add_parser("search", help="")
+    search_parser.add_argument("query", type=str, help="")
+    search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
+
     args = parser.parse_args()
 
     match args.command:
+        case "search":
+            query = args.query
+            limit = args.limit
+            search_command(query, limit)
         case "embedquery":
             query = args.query
             embed_query_text(query)

@@ -1,5 +1,5 @@
 import os
-from idlelib import query
+from typing import Any
 
 from sentence_transformers import SentenceTransformer
 import numpy as np
@@ -11,11 +11,11 @@ MOVIE_EMBEDDINGS_PATH = os.path.join(PROJECT_ROOT, "cache", "movie_embeddings.np
 class SemanticSearch:
     def __init__(self):
         self.model = SentenceTransformer('all-MiniLM-L6-v2')
-        self.embeddings = None
-        self.documents = None
-        self.document_map = dict()
+        self.embeddings : np.ndarray[Any] = None
+        self.documents : list[dict] = None
+        self.document_map : dict[int,dict] = dict()
 
-    def generate_embedding(self, text: str):
+    def generate_embedding(self, text: str) -> np.ndarray[Any]:
         if not(text.strip()):
             raise ValueError("Text cannot be empty")
         embeddings = self.model.encode([text])
@@ -43,6 +43,26 @@ class SemanticSearch:
                 return self.embeddings
         return self.build_embeddings(documents)
 
+    def search(self, query: str, limit: int) -> list[dict]:
+        if self.embeddings is None or not self.embeddings.any():
+            raise ValueError("No embeddings loaded. Call `load_or_create_embeddings` first.")
+
+        if self.documents is None or len(self.documents) == 0:
+            raise ValueError("No documents loaded. Call `load_or_create_embeddings` first.")
+
+        embedding = self.generate_embedding(query)
+
+        scores = []
+        for i, doc_emb in enumerate(self.embeddings):
+            similarity = cosine_similarity(embedding, doc_emb)
+            scores.append((similarity, self.documents[i]))
+        sorted_scores = sorted(scores, key=lambda x: x[0], reverse=True)
+        results = []
+        for sorted_score, doc in sorted_scores[:limit]:
+            results.append({'score': sorted_score, 'title': doc['title'], 'description': doc['description']})
+        return results
+
+
 def verify_model():
     ss = SemanticSearch()
     model = ss.model
@@ -69,3 +89,30 @@ def embed_query_text(query: str) -> None:
     print(f"Query: {query}")
     print(f"First 5 dimensions: {embedding[:5]}")
     print(f"Shape: {embedding.shape}")
+
+def cosine_similarity(vec1: np.ndarray, vec2: np.ndarray) -> float:
+    dot_product = np.dot(vec1, vec2)
+    norm1 = np.linalg.norm(vec1)
+    norm2 = np.linalg.norm(vec2)
+
+    if norm1 == 0 or norm2 == 0:
+        return 0.0
+
+    return dot_product / (norm1 * norm2)
+
+def search_command(query: str, limit: int) -> list[dict]:
+    ss = SemanticSearch()
+    documents = load_movies()
+    ss.load_or_create_embeddings(documents)
+    results = ss.search(query, limit)
+
+    print(f"Query: {query}")
+    print(f"Top {len(results)} results:")
+    print()
+
+    for i, result in enumerate(results, 1):
+        print(f"{i}. {result['title']} (score: {result['score']:.4f})")
+        print(f"   {result['description'][:100]}...")
+        print()
+
+    return results
