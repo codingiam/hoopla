@@ -2,7 +2,9 @@
 
 import argparse
 
-from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text, search_command, chunk_command, semantic_chunk_command
+from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text, search_command, \
+    chunk_command, semantic_chunk_command, embed_chunks_command
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Semantic Search CLI")
@@ -32,9 +34,14 @@ def main() -> None:
     semantic_chunk_parser.add_argument("--max-chunk-size", type=int, nargs='?', default=4, help="")
     semantic_chunk_parser.add_argument("--overlap", type=int, nargs='?', default=0, help="")
 
+    subparsers.add_parser("embed_chunks", help="")
+
     args = parser.parse_args()
 
     match args.command:
+        case "embed_chunks":
+            embeddings = embed_chunks_command()
+            print(f"Generated {len(embeddings)} chunked embeddings")
         case "semantic_chunk":
             text = args.text
             max_chunk_size = args.max_chunk_size
