@@ -222,10 +222,16 @@ def chunk_command(text: str, limit: int, overlap: int):
         print(f"{i+1}. {chunk}")
 
 def semantic_chunk_command(text: str, limit: int, overlap: int) -> list[str]:
+    text = text.strip()
+    if len(text) == 0:
+        return []
     sentences = re.split(r"(?<=[.!?])\s+", text)
     chunks : list[str] = []
     chunk = []
     for sentence in list(filter(lambda x: len(x.strip()) > 0, sentences)):
+        sentence = sentence.strip()
+        if len(sentence) == 0:
+            continue
         if len(chunk) < limit:
             chunk.append(sentence)
         else:
