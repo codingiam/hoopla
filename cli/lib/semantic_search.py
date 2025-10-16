@@ -1,8 +1,10 @@
 import os
+import re
 from typing import Any
 
 from sentence_transformers import SentenceTransformer
 import numpy as np
+from tokenizers.tokenizers import Regex
 
 from lib.search_utils import PROJECT_ROOT, load_movies
 
@@ -116,3 +118,35 @@ def search_command(query: str, limit: int) -> list[dict]:
         print()
 
     return results
+
+def chunk_command(text: str, limit: int, overlap: int):
+    print(f"Chunking {len(text)} characters")
+    chunks : list[str] = []
+    words = text.split()
+    chunk = []
+    for word in words:
+        if len(chunk) < limit:
+            chunk.append(word)
+        else:
+            chunks.append(" ".join(chunk))
+            chunk.append(word)
+            chunk = chunk[limit-overlap:]
+    if 0 < len(chunk):
+        chunks.append(" ".join(chunk))
+    for i, chunk in enumerate(chunks):
+        print(f"{i+1}. {chunk}")
+
+def semantic_chunk_command(text: str, limit: int, overlap: int) -> list[str]:
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks : list[str] = []
+    chunk = []
+    for sentence in list(filter(lambda x: len(x.strip()) > 0, sentences)):
+        if len(chunk) < limit:
+            chunk.append(sentence)
+        else:
+            chunks.append(" ".join(chunk))
+            chunk = chunk[limit-overlap:]
+            chunk.append(sentence)
+    if 0 < len(chunk):
+        chunks.append(" ".join(chunk))
+    return chunks

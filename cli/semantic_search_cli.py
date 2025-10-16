@@ -2,7 +2,7 @@
 
 import argparse
 
-from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text, search_command
+from lib.semantic_search import verify_model, embed_text, verify_embeddings, embed_query_text, search_command, chunk_command, semantic_chunk_command
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Semantic Search CLI")
@@ -22,9 +22,32 @@ def main() -> None:
     search_parser.add_argument("query", type=str, help="")
     search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
 
+    chunk_parser = subparsers.add_parser("chunk", help="")
+    chunk_parser.add_argument("text", type=str, help="")
+    chunk_parser.add_argument("--chunk-size", type=int, nargs='?', default=200, help="")
+    chunk_parser.add_argument("--overlap", type=int, nargs='?', default=0, help="")
+
+    semantic_chunk_parser = subparsers.add_parser("semantic_chunk", help="")
+    semantic_chunk_parser.add_argument("text", type=str, help="")
+    semantic_chunk_parser.add_argument("--max-chunk-size", type=int, nargs='?', default=4, help="")
+    semantic_chunk_parser.add_argument("--overlap", type=int, nargs='?', default=0, help="")
+
     args = parser.parse_args()
 
     match args.command:
+        case "semantic_chunk":
+            text = args.text
+            max_chunk_size = args.max_chunk_size
+            overlap = args.overlap
+            print(f"Semantically chunking {len(text)} characters")
+            chunks = semantic_chunk_command(text, max_chunk_size, overlap)
+            for i, chunk in enumerate(chunks):
+                print(f"{i+1}. {chunk}")
+        case "chunk":
+            text = args.text
+            chunk_size = args.chunk_size
+            overlap = args.overlap
+            chunk_command(text, chunk_size, overlap)
         case "search":
             query = args.query
             limit = args.limit
