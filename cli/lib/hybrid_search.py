@@ -1,5 +1,7 @@
 import os
+from typing import Any
 
+from .evaluation import llm_judge_results
 from .keyword_search import InvertedIndex, INDEX_PATH
 from .search_utils import load_movies, format_search_result, RRF_K
 from .semantic_search import ChunkedSemanticSearch
@@ -169,7 +171,7 @@ def reciprocal_rank_fusion(bm25_results: list[dict], semantic_results: list[dict
 
     return sorted(rrf_results, key=lambda x: x["score"], reverse=True)
 
-def rrf_search_command(query: str, k: int, limit: int, method: str, rerank_method: str) -> None:
+def rrf_search(query: str, k: int, limit: int, method: str, rerank_method: str) -> dict[str, Any]:
     match method:
         case "spell":
             enhanced_query = spell_enhance_query(query)
@@ -201,11 +203,14 @@ def rrf_search_command(query: str, k: int, limit: int, method: str, rerank_metho
         case _:
             results = hs.rrf_search(query, k, limit)
 
-    result = {
+    return {
         "query": query,
         "k": k,
         "results": results[:limit],
     }
+
+def rrf_search_command(query: str, k: int, limit: int, method: str, rerank_method: str, evaluate: bool) -> None:
+    result = rrf_search(query, k, limit, method, rerank_method)
 
     print(f"Reciprocal Rank Fusion Results for '{result['query']}' (k={result['k']}):")
 
@@ -228,3 +233,11 @@ def rrf_search_command(query: str, k: int, limit: int, method: str, rerank_metho
             print(f"   {', '.join(ranks)}")
         print(f"   {res['document'][:100]}...")
         print()
+
+    if evaluate:
+        print("LLM Evaluation (0-3 relevance scale):")
+
+        llm_scores = llm_judge_results(query, result["results"])
+
+        for i, (res, score) in enumerate(zip(result["results"], llm_scores), 1):
+            print(f"{i}. {res['title']}: {score}/3")
