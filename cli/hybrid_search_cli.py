@@ -1,6 +1,6 @@
 import argparse
 
-from lib.hybrid_search import normalize_scores, weighted_search_command
+from lib.hybrid_search import normalize_scores, weighted_search_command, rrf_search_command
 
 
 def main() -> None:
@@ -15,10 +15,20 @@ def main() -> None:
     weighted_search_parser.add_argument("--alpha", type=float, nargs='?', default=0.5, help="")
     weighted_search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
 
+    rrf_search_parser = subparsers.add_parser("rrf-search", help="")
+    rrf_search_parser.add_argument("query", type=str, help="")
+    rrf_search_parser.add_argument("--k", type=float, nargs='?', default=60, help="")
+    rrf_search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
+
 
     args = parser.parse_args()
 
     match args.command:
+        case "rrf-search":
+            query = args.query
+            k = args.k
+            limit = args.limit
+            rrf_search_command(query, k, limit)
         case "weighted-search":
             query = args.query
             alpha = args.alpha
