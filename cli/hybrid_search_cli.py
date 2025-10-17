@@ -19,6 +19,7 @@ def main() -> None:
     rrf_search_parser.add_argument("--k", type=float, nargs='?', default=60, help="")
     rrf_search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
     rrf_search_parser.add_argument( "--enhance", type=str, choices=["spell", "rewrite", "expand"], help="")
+    rrf_search_parser.add_argument( "--rerank-method", type=str, choices=["individual", "batch", "cross_encoder"], help="")
 
     args = parser.parse_args()
 
@@ -28,7 +29,8 @@ def main() -> None:
             k = args.k
             limit = args.limit
             method = args.enhance
-            rrf_search_command(query, k, limit, method)
+            rerank_method = args.rerank_method
+            rrf_search_command(query, k, limit, method, rerank_method)
         case "weighted-search":
             query = args.query
             alpha = args.alpha

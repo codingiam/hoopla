@@ -3,7 +3,9 @@ import os
 from .keyword_search import InvertedIndex, INDEX_PATH
 from .search_utils import load_movies, format_search_result, RRF_K
 from .semantic_search import ChunkedSemanticSearch
-from .query_enhancement import spell_enhance_query, rewrite_enhance_query, expand_enhance_query
+from .query_enhancement import spell_enhance_query, rewrite_enhance_query, expand_enhance_query, individual_re_rank, \
+    batch_re_rank, cross_encoder_re_rank
+
 
 class HybridSearch:
     def __init__(self, documents):
@@ -121,9 +123,7 @@ def combine_search_results(bm25_results: list[dict], semantic_results: list[dict
 def rrf_score(rank: int, k: int = RRF_K) -> float:
     return 1 / (k + rank)
 
-def reciprocal_rank_fusion(
-    bm25_results: list[dict], semantic_results: list[dict], k: int = RRF_K
-) -> list[dict]:
+def reciprocal_rank_fusion(bm25_results: list[dict], semantic_results: list[dict], k: int = RRF_K) -> list[dict]:
     rrf_scores = {}
 
     for rank, result in enumerate(bm25_results, start=1):
@@ -169,38 +169,57 @@ def reciprocal_rank_fusion(
 
     return sorted(rrf_results, key=lambda x: x["score"], reverse=True)
 
-def rrf_search_command(query: str, k: int, limit: int, method: str):
-    if method == "spell":
-        enhanced_query = spell_enhance_query(query)
-        print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
-        query = enhanced_query
-
-    if method == "rewrite":
-        enhanced_query = rewrite_enhance_query(query)
-        print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
-        query = enhanced_query
-
-    if method == "expand":
-        enhanced_query = expand_enhance_query(query)
-        print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
-        query = enhanced_query
+def rrf_search_command(query: str, k: int, limit: int, method: str, rerank_method: str) -> None:
+    match method:
+        case "spell":
+            enhanced_query = spell_enhance_query(query)
+            print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
+            query = enhanced_query
+        case "rewrite":
+            enhanced_query = rewrite_enhance_query(query)
+            print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
+            query = enhanced_query
+        case "expand":
+            enhanced_query = expand_enhance_query(query)
+            print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
+            query = enhanced_query
 
     documents = load_movies()
+
     hs = HybridSearch(documents)
+
+    match rerank_method:
+        case "individual":
+            results = hs.rrf_search(query, k, limit * 5)
+            results = individual_re_rank(query, results, limit)
+        case "batch":
+            results = hs.rrf_search(query, k, limit * 5)
+            results = batch_re_rank(query, results, limit)
+        case "cross_encoder":
+            results = hs.rrf_search(query, k, limit * 5)
+            results = cross_encoder_re_rank(query, results, limit)
+        case _:
+            results = hs.rrf_search(query, k, limit)
 
     result = {
         "query": query,
         "k": k,
-        "results": hs.rrf_search(query, k, limit),
+        "results": results[:limit],
     }
 
     print(f"Reciprocal Rank Fusion Results for '{result['query']}' (k={result['k']}):")
 
     for i, res in enumerate(result["results"], 1):
         print(f"{i}. {res['title']}")
+        if "individual_score" in res:
+            print(f"   Rerank Score: {res.get('individual_score', 0):.3f}/10")
+        if "batch_rank" in res:
+            print(f"   Rerank Rank: {res.get('batch_rank', 0)}")
+        if "crossencoder_score" in res:
+            print(f"   Cross Encoder Score: {res.get('crossencoder_score', 0):.3f}")
         print(f"   RRF Score: {res.get('score', 0):.3f}")
-        metadata = res.get("metadata", {})
         ranks = []
+        metadata = res.get("metadata", {})
         if metadata.get("bm25_rank"):
             ranks.append(f"BM25 Rank: {metadata['bm25_rank']}")
         if metadata.get("semantic_rank"):
