@@ -5,7 +5,6 @@ from .keyword_search import InvertedIndex, INDEX_PATH
 from .search_utils import load_movies, format_search_result, RRF_K
 from .semantic_search import ChunkedSemanticSearch
 
-from dotenv import load_dotenv
 from google import genai
 
 class HybridSearch:
@@ -174,7 +173,12 @@ def reciprocal_rank_fusion(
 
 def rrf_search_command(query: str, k: int, limit: int, method: str):
     if method == "spell":
-        enhanced_query = enhance_query(query)
+        enhanced_query = spell_enhance_query(query)
+        print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
+        query = enhanced_query
+
+    if method == "rewrite":
+        enhanced_query = rewrite_enhance_query(query)
         print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
         query = enhanced_query
 
@@ -203,9 +207,7 @@ def rrf_search_command(query: str, k: int, limit: int, method: str):
         print(f"   {res['document'][:100]}...")
         print()
 
-def enhance_query(query: str) -> str:
-    load_dotenv()
-
+def spell_enhance_query(query: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY")
 
     client = genai.Client(api_key=api_key)
@@ -220,6 +222,35 @@ Query: {query}
 
 If no errors, return the original query.
 Corrected:"""
+    )
+
+    return response.text.strip()
+
+def rewrite_enhance_query(query: str) -> str:
+    api_key = os.environ.get("GEMINI_API_KEY")
+
+    client = genai.Client(api_key=api_key)
+
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-001",
+        contents=f"""Rewrite this movie search query to be more specific and searchable.
+
+Original: {query}
+
+Consider:
+- Common movie knowledge (famous actors, popular films)
+- Genre conventions (horror = scary, animation = cartoon)
+- Keep it concise (under 10 words)
+- It should be a google style search query that's very specific
+- Don't use boolean logic
+
+Examples:
+
+- "that bear movie where leo gets attacked" -> "The Revenant Leonardo DiCaprio bear attack"
+- "movie about bear in london with marmalade" -> "Paddington London marmalade"
+- "scary movie with bear from few years ago" -> "bear horror movie 2015-2020"
+
+Rewritten query:"""
     )
 
     return response.text.strip()
