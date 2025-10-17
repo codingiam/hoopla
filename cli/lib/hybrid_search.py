@@ -1,8 +1,12 @@
 import os
+import sys
 
 from .keyword_search import InvertedIndex, INDEX_PATH
 from .search_utils import load_movies, format_search_result, RRF_K
 from .semantic_search import ChunkedSemanticSearch
+
+from dotenv import load_dotenv
+from google import genai
 
 class HybridSearch:
     def __init__(self, documents):
@@ -168,7 +172,12 @@ def reciprocal_rank_fusion(
 
     return sorted(rrf_results, key=lambda x: x["score"], reverse=True)
 
-def rrf_search_command(query: str, k: int, limit: int):
+def rrf_search_command(query: str, k: int, limit: int, method: str):
+    if method == "spell":
+        enhanced_query = enhance_query(query)
+        print(f"Enhanced query ({method}): '{query}' -> '{enhanced_query}'\n")
+        query = enhanced_query
+
     documents = load_movies()
     hs = HybridSearch(documents)
 
@@ -193,3 +202,24 @@ def rrf_search_command(query: str, k: int, limit: int):
             print(f"   {', '.join(ranks)}")
         print(f"   {res['document'][:100]}...")
         print()
+
+def enhance_query(query: str) -> str:
+    load_dotenv()
+
+    api_key = os.environ.get("GEMINI_API_KEY")
+
+    client = genai.Client(api_key=api_key)
+
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-001",
+        contents=f"""Fix any spelling errors in this movie search query.
+
+Only correct obvious typos. Don't change correctly spelled words.
+
+Query: {query}
+
+If no errors, return the original query.
+Corrected:"""
+    )
+
+    return response.text.strip()

@@ -13,3 +13,5 @@ wheels/
 /tags
 /.idea
 /cache/
+
+/.env
