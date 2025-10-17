@@ -3,6 +3,7 @@ import os
 from typing import Any
 
 RRF_K = 60
+SEARCH_MULTIPLIER = 10
 
 DEFAULT_SEARCH_LIMIT = 5
 DOCUMENT_PREVIEW_LENGTH = 100

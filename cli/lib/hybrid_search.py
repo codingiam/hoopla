@@ -1,9 +1,9 @@
 import os
-from typing import Any
+from typing import Any, Optional
 
 from .evaluation import llm_judge_results
 from .keyword_search import InvertedIndex, INDEX_PATH
-from .search_utils import load_movies, format_search_result, RRF_K
+from .search_utils import load_movies, format_search_result, RRF_K, SEARCH_MULTIPLIER
 from .semantic_search import ChunkedSemanticSearch
 from .query_enhancement import spell_enhance_query, rewrite_enhance_query, expand_enhance_query, individual_re_rank, \
     batch_re_rank, cross_encoder_re_rank
@@ -171,7 +171,7 @@ def reciprocal_rank_fusion(bm25_results: list[dict], semantic_results: list[dict
 
     return sorted(rrf_results, key=lambda x: x["score"], reverse=True)
 
-def rrf_search(query: str, k: int, limit: int, method: str, rerank_method: str) -> dict[str, Any]:
+def rrf_search(query: str, k: int, limit: int, method: Optional[str] = None, rerank_method: Optional[str] = None) -> dict[str, Any]:
     match method:
         case "spell":
             enhanced_query = spell_enhance_query(query)

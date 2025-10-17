@@ -12,7 +12,7 @@ def evaluate_command(limit: int) -> dict:
     for test_case in test_cases:
         query = test_case["query"]
         relevant_docs = test_case["relevant_docs"]
-        results = rrf_search(query, 60, limit, None, None)["results"]
+        results = rrf_search(query, 60, limit)["results"]
         retrieved = []
         relevant = []
         for result in results:
