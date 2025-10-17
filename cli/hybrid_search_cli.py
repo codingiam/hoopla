@@ -1,12 +1,8 @@
 import argparse
-from dotenv import load_dotenv
 
 from lib.hybrid_search import normalize_scores, weighted_search_command, rrf_search_command
 
-
 def main() -> None:
-    load_dotenv()
-
     parser = argparse.ArgumentParser(description="Hybrid Search CLI")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -22,7 +18,7 @@ def main() -> None:
     rrf_search_parser.add_argument("query", type=str, help="")
     rrf_search_parser.add_argument("--k", type=float, nargs='?', default=60, help="")
     rrf_search_parser.add_argument("--limit", type=int, nargs='?', default=5, help="")
-    rrf_search_parser.add_argument( "--enhance", type=str, choices=["spell", "rewrite"], help="")
+    rrf_search_parser.add_argument( "--enhance", type=str, choices=["spell", "rewrite", "expand"], help="")
 
     args = parser.parse_args()
 
